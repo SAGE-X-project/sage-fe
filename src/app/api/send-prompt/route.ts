@@ -16,8 +16,8 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        // Add SAGE protocol header if enabled
-        ...(body.sageEnabled && { "X-SAGE-Enabled": "true" }),
+        // Add SAGE protocol header (always send to control per-request behavior)
+        "X-SAGE-Enabled": body.sageEnabled ? "true" : "false",
         ...(body.scenario && { "X-Scenario": body.scenario }),
       },
       body: JSON.stringify(body),
