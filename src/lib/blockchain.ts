@@ -63,6 +63,24 @@ const AGENT_REGISTRY_ABI = [
     stateMutability: "view",
     type: "function",
   },
+  {
+    inputs: [{ name: "keyHash", type: "bytes32" }],
+    name: "getKey",
+    outputs: [
+      {
+        components: [
+          { name: "keyData", type: "bytes" },
+          { name: "keyType", type: "uint8" },
+          { name: "verified", type: "bool" },
+          { name: "registeredAt", type: "uint256" },
+        ],
+        name: "",
+        type: "tuple",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
 ] as const;
 
 // Agent metadata from contract
@@ -80,6 +98,20 @@ export interface BlockchainAgent {
   kemPublicKey: `0x${string}`;
   keyHashes: `0x${string}`[];
 }
+
+// Key information from contract
+export interface BlockchainKey {
+  keyData: `0x${string}`;
+  keyType: number; // 0=ECDSA, 1=Ed25519, 2=X25519
+  verified: boolean;
+  registeredAt: bigint;
+}
+
+export const KEY_TYPE_NAMES = {
+  0: "ECDSA",
+  1: "Ed25519",
+  2: "X25519",
+} as const;
 
 // Get blockchain client
 export function getBlockchainClient() {
@@ -239,4 +271,47 @@ export function convertToAgentInfo(agent: BlockchainAgent): AgentInfo {
 export async function getAllVerifiedAgents(): Promise<AgentInfo[]> {
   const blockchainAgents = await getAllAgents();
   return blockchainAgents.map(convertToAgentInfo);
+}
+
+// Get key information by key hash
+export async function getKeyInfo(keyHash: `0x${string}`): Promise<BlockchainKey | null> {
+  const client = getBlockchainClient();
+  const contractAddress = getContractAddress();
+
+  try {
+    const keyInfo = (await client.readContract({
+      address: contractAddress,
+      abi: AGENT_REGISTRY_ABI,
+      functionName: "getKey",
+      args: [keyHash],
+    })) as unknown as BlockchainKey;
+
+    return {
+      keyData: keyInfo.keyData,
+      keyType: keyInfo.keyType,
+      verified: keyInfo.verified,
+      registeredAt: keyInfo.registeredAt,
+    };
+  } catch (error) {
+    console.error("Failed to fetch key info:", error);
+    return null;
+  }
+}
+
+// Get agent with all key details
+export async function getAgentWithKeys(did: string) {
+  const agent = await getAgentByDID(did);
+  if (!agent) return null;
+
+  const keys = await Promise.all(
+    agent.keyHashes.map(async (keyHash) => {
+      const keyInfo = await getKeyInfo(keyHash);
+      return { keyHash, ...keyInfo };
+    })
+  );
+
+  return {
+    ...agent,
+    keys: keys.filter((k) => k.keyData !== undefined),
+  };
 }
