@@ -1,6 +1,6 @@
 import registryArtifact from './AgentCardRegistry.json';
 
-export const REGISTRY_ABI = registryArtifact.abi as const;
+export const REGISTRY_ABI = registryArtifact.abi;
 
 export const REGISTRY_ADDRESS = process.env.NEXT_PUBLIC_AGENT_REGISTRY_ADDRESS as `0x${string}`;
 export const RPC_URL = process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL || 'http://localhost:8545';

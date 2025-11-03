@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import AgentSelector from "@/components/AgentSelector";
 import { AgentInfo } from "@/types/agent";
 import { getAllVerifiedAgents } from "@/lib/blockchain";
 
 export default function BlockchainAgentsPage() {
+  const router = useRouter();
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,8 +39,11 @@ export default function BlockchainAgentsPage() {
 
   function handleSelectAgent(agentId: string) {
     setSelectedAgentId(agentId);
-    // TODO: Navigate to agent detail page or use agent for something
-    console.log("Selected agent:", agentId);
+    // Navigate to agent detail page
+    const agent = agents.find(a => a.id === agentId);
+    if (agent?.did) {
+      router.push(`/agents/${encodeURIComponent(agent.did)}`);
+    }
   }
 
   function handleRefresh() {

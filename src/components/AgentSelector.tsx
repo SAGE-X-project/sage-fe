@@ -178,7 +178,7 @@ export default function AgentSelector({
             {isVerified
               ? isSelected
                 ? "✓ 선택됨"
-                : "[선택]"
+                : "상세 정보 보기 →"
               : "[사용 불가]"}
           </button>
         )}
