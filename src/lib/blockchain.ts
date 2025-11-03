@@ -81,6 +81,35 @@ const AGENT_REGISTRY_ABI = [
     stateMutability: "view",
     type: "function",
   },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: "agentId", type: "string" },
+      { indexed: true, name: "agentAddress", type: "address" },
+      { indexed: false, name: "endpoint", type: "string" },
+    ],
+    name: "AgentRegistered",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: "agentId", type: "string" },
+      { indexed: false, name: "oldEndpoint", type: "string" },
+      { indexed: false, name: "newEndpoint", type: "string" },
+    ],
+    name: "AgentEndpointUpdated",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: "agentId", type: "string" },
+      { indexed: true, name: "agentAddress", type: "address" },
+    ],
+    name: "AgentDeactivated",
+    type: "event",
+  },
 ] as const;
 
 // Agent metadata from contract
@@ -314,4 +343,70 @@ export async function getAgentWithKeys(did: string) {
     ...agent,
     keys: keys.filter((k) => k.keyData !== undefined),
   };
+}
+
+// Transaction event type
+export interface AgentEvent {
+  eventName: "AgentRegistered" | "AgentEndpointUpdated" | "AgentDeactivated";
+  blockNumber: bigint;
+  transactionHash: string;
+  timestamp?: number;
+  args: {
+    agentId?: string;
+    agentAddress?: Address;
+    endpoint?: string;
+    oldEndpoint?: string;
+    newEndpoint?: string;
+  };
+}
+
+// Get agent registration events
+export async function getAgentEvents(did: string): Promise<AgentEvent[]> {
+  const client = getBlockchainClient();
+  const contractAddress = getContractAddress();
+
+  try {
+    // Get logs for AgentRegistered event
+    const logs = await client.getLogs({
+      address: contractAddress,
+      event: {
+        type: "event",
+        name: "AgentRegistered",
+        inputs: [
+          { indexed: true, name: "agentId", type: "string" },
+          { indexed: true, name: "agentAddress", type: "address" },
+          { indexed: false, name: "endpoint", type: "string" },
+        ],
+      },
+      args: {
+        agentId: did,
+      },
+      fromBlock: BigInt(0),
+      toBlock: "latest",
+    });
+
+    const events: AgentEvent[] = [];
+
+    for (const log of logs) {
+      // Get block to extract timestamp
+      const block = await client.getBlock({ blockNumber: log.blockNumber });
+
+      events.push({
+        eventName: "AgentRegistered",
+        blockNumber: log.blockNumber,
+        transactionHash: log.transactionHash,
+        timestamp: Number(block.timestamp),
+        args: {
+          agentId: log.args.agentId,
+          agentAddress: log.args.agentAddress,
+          endpoint: log.args.endpoint,
+        },
+      });
+    }
+
+    return events.sort((a, b) => Number(b.blockNumber) - Number(a.blockNumber));
+  } catch (error) {
+    console.error("Failed to fetch agent events:", error);
+    return [];
+  }
 }

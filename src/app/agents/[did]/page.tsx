@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getAgentWithKeys, KEY_TYPE_NAMES, type BlockchainAgent } from "@/lib/blockchain";
+import { getAgentWithKeys, getAgentEvents, KEY_TYPE_NAMES, type BlockchainAgent, type AgentEvent } from "@/lib/blockchain";
 
 interface AgentWithKeys extends BlockchainAgent {
   keys: Array<{
@@ -23,6 +23,7 @@ export default function AgentDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isHealthy, setIsHealthy] = useState<boolean | null>(null);
+  const [events, setEvents] = useState<AgentEvent[]>([]);
 
   useEffect(() => {
     loadAgentDetails();
@@ -45,11 +46,23 @@ export default function AgentDetailPage() {
 
       // Check agent health
       checkAgentHealth(agentData.endpoint);
+
+      // Load agent events
+      loadAgentEvents(did);
     } catch (err) {
       console.error("Failed to load agent details:", err);
       setError("에이전트 정보 로드 실패");
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  async function loadAgentEvents(did: string) {
+    try {
+      const agentEvents = await getAgentEvents(did);
+      setEvents(agentEvents);
+    } catch (error) {
+      console.error("Failed to load agent events:", error);
     }
   }
 
@@ -226,7 +239,7 @@ export default function AgentDetailPage() {
         </div>
 
         {/* Technical Details */}
-        <div className="sage-card p-6">
+        <div className="sage-card p-6 mb-6">
           <h2 className="text-2xl font-bold mb-4">기술 정보</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
             <div>
@@ -248,6 +261,77 @@ export default function AgentDetailPage() {
               <p className="text-gray-600 dark:text-gray-400">{agent.keys.length}개</p>
             </div>
           </div>
+        </div>
+
+        {/* Transaction History */}
+        <div className="sage-card p-6">
+          <h2 className="text-2xl font-bold mb-4">블록체인 트랜잭션 히스토리</h2>
+
+          {events.length === 0 ? (
+            <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+              <p>트랜잭션 이벤트를 불러오는 중...</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {events.map((event, index) => (
+                <div key={index} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+                        <span className="text-xl">✓</span>
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                          {event.eventName === "AgentRegistered" && "에이전트 등록"}
+                          {event.eventName === "AgentEndpointUpdated" && "엔드포인트 업데이트"}
+                          {event.eventName === "AgentDeactivated" && "에이전트 비활성화"}
+                        </h3>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          블록 #{event.blockNumber.toString()}
+                          {event.timestamp && ` • ${new Date(event.timestamp * 1000).toLocaleString("ko-KR")}`}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="px-3 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded-full text-xs font-medium">
+                      확인됨
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 bg-gray-50 dark:bg-gray-800 p-3 rounded">
+                    <div className="text-sm">
+                      <span className="font-medium text-gray-700 dark:text-gray-300">트랜잭션 해시:</span>
+                      <a
+                        href={`https://etherscan.io/tx/${event.transactionHash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-mono text-xs mt-1 break-all"
+                      >
+                        {event.transactionHash} ↗
+                      </a>
+                    </div>
+
+                    {event.args.agentAddress && (
+                      <div className="text-sm">
+                        <span className="font-medium text-gray-700 dark:text-gray-300">에이전트 주소:</span>
+                        <code className="block text-xs bg-gray-100 dark:bg-gray-900 px-2 py-1 rounded mt-1 break-all">
+                          {event.args.agentAddress}
+                        </code>
+                      </div>
+                    )}
+
+                    {event.args.endpoint && (
+                      <div className="text-sm">
+                        <span className="font-medium text-gray-700 dark:text-gray-300">엔드포인트:</span>
+                        <code className="block text-xs bg-gray-100 dark:bg-gray-900 px-2 py-1 rounded mt-1">
+                          {event.args.endpoint}
+                        </code>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
