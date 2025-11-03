@@ -54,11 +54,11 @@ export async function sendPrompt(
     // Prepare headers (matching Root Agent's expectations)
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
+      // Always send X-SAGE-Enabled header to control per-request behavior
+      "X-SAGE-Enabled": (options.sageEnabled ?? true) ? "true" : "false",
     };
 
-    if (options.sageEnabled !== undefined) {
-      headers["X-SAGE-Enabled"] = options.sageEnabled ? "true" : "false";
-    }
+    // Note: X-SAGE-Enabled is now always sent (moved above)
 
     if (options.hpkeEnabled !== undefined) {
       headers["X-HPKE-Enabled"] = options.hpkeEnabled ? "true" : "false";
