@@ -1,5 +1,6 @@
 import { createPublicClient, http, type Address } from "viem";
 import { localhost, sepolia } from "viem/chains";
+import { AgentInfo } from "@/types/agent";
 
 // Contract ABI - only the functions we need
 const AGENT_REGISTRY_ABI = [
@@ -157,9 +158,23 @@ export async function getAgentsByOwner(ownerAddress: Address): Promise<Blockchai
 
 // Get all agents (query multiple known owner addresses)
 export async function getAllAgents(): Promise<BlockchainAgent[]> {
-  // In production, you would query events or use a subgraph
-  // For MVP, we'll just return empty array and rely on manual address input
-  return [];
+  // For MVP, query known agent owner addresses
+  const knownOwners: Address[] = [
+    "0xE230795E3DDef701fe38dB02D70E796d352068a0", // Payment Agent
+  ];
+
+  const allAgents: BlockchainAgent[] = [];
+
+  for (const owner of knownOwners) {
+    try {
+      const agents = await getAgentsByOwner(owner);
+      allAgents.push(...agents);
+    } catch (error) {
+      console.error(`Failed to fetch agents for owner ${owner}:`, error);
+    }
+  }
+
+  return allAgents;
 }
 
 // Get agent by DID
@@ -197,4 +212,31 @@ export async function getAgentByDID(did: string): Promise<BlockchainAgent | null
     console.error("Failed to fetch agent by DID:", error);
     return null;
   }
+}
+
+// Convert BlockchainAgent to AgentInfo format for UI display
+export function convertToAgentInfo(agent: BlockchainAgent): AgentInfo {
+  const capabilities = agent.capabilities.split(",").filter((c) => c.length > 0);
+
+  return {
+    id: agent.did,
+    name: agent.name,
+    type: capabilities.includes("crypto_payment") ? "payment" : "planning",
+    did: agent.did,
+    publicKey: agent.kemPublicKey,
+    registrationDate: new Date(Number(agent.registeredAt) * 1000).toLocaleDateString("ko-KR"),
+    rating: 5.0, // Default rating for blockchain-verified agents
+    reviewCount: 0, // Default review count
+    verificationStatus: "verified",
+    description: agent.description,
+    capabilities,
+    blockchainVerified: true,
+    contractAddress: getContractAddress(),
+  };
+}
+
+// Get all verified agents in AgentInfo format
+export async function getAllVerifiedAgents(): Promise<AgentInfo[]> {
+  const blockchainAgents = await getAllAgents();
+  return blockchainAgents.map(convertToAgentInfo);
 }

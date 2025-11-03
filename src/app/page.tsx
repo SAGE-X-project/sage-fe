@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import MessageFlow from "@/components/MessageFlow";
 import AgentLog from "@/components/AgentLog";
 import AgentFlowVisualization from "@/components/AgentFlowVisualization";
 import { sendPrompt, extractTextResponse } from "@/lib/sendPrompt";
 import { ChatMessage } from "@/types/Message";
-import { AgentLog as AgentLogType, AgentFlowStep } from "@/types/agent";
+import { AgentLog as AgentLogType, AgentFlowStep, AgentInfo } from "@/types/agent";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { WebSocketState } from "@/lib/websocket/types";
 import { generateScenarioLogs, SCENARIO_INFO } from "@/lib/demo-data";
@@ -14,6 +14,7 @@ import AgentSelector from "@/components/AgentSelector";
 import { MOCK_AGENTS } from "@/lib/agent-data";
 import AgentConnectMenu from "@/components/AgentConnectMenu";
 import type { BlockchainAgent } from "@/lib/blockchain";
+import { getAllVerifiedAgents } from "@/lib/blockchain";
 
 export default function Home() {
   const [input, setInput] = useState("");
@@ -26,7 +27,7 @@ export default function Home() {
   // Agent 로그 및 플로우 데이터 상태
   const [logs, setLogs] = useState<AgentLogType[]>([]);
   const [flowSteps, setFlowSteps] = useState<AgentFlowStep[]>([]);
-  
+
   // WebSocket 연결 상태
   const [wsConnectionStatus, setWsConnectionStatus] = useState<string>("연결 대기");
 
@@ -38,6 +39,10 @@ export default function Home() {
   const [selectedAgentId, setSelectedAgentId] = useState<string | undefined>(
     "official-payment-agent"
   );
+
+  // Blockchain agents state
+  const [agents, setAgents] = useState<AgentInfo[]>(MOCK_AGENTS);
+  const [isLoadingAgents, setIsLoadingAgents] = useState(false);
   
   // WebSocket 훅 사용
   const { state: _wsState, isConnected, error: _wsError, reconnect } = useWebSocket({
@@ -46,6 +51,30 @@ export default function Home() {
     onError: handleWebSocketError,
     autoConnect: true,
   });
+
+  // Load blockchain agents on mount
+  useEffect(() => {
+    async function loadBlockchainAgents() {
+      try {
+        setIsLoadingAgents(true);
+        const blockchainAgents = await getAllVerifiedAgents();
+
+        // Merge blockchain agents with mock agents (blockchain agents first)
+        const mergedAgents = [...blockchainAgents, ...MOCK_AGENTS];
+        setAgents(mergedAgents);
+
+        console.log("Loaded blockchain agents:", blockchainAgents.length);
+      } catch (error) {
+        console.error("Failed to load blockchain agents:", error);
+        // Fallback to mock agents only
+        setAgents(MOCK_AGENTS);
+      } finally {
+        setIsLoadingAgents(false);
+      }
+    }
+
+    loadBlockchainAgents();
+  }, []);
 
   // WebSocket 이벤트 핸들러
   function handleWebSocketLog(log: AgentLogType) {
@@ -565,12 +594,21 @@ export default function Home() {
             <strong>시연:</strong> 정상 Agent(블록체인 등록됨)와 가짜 Agent(미등록)를 비교하여 ERC-8004 표준 준수 여부를 확인합니다.
           </p>
         </div>
-        <AgentSelector
-          agents={MOCK_AGENTS}
-          selectedAgentId={selectedAgentId}
-          onSelectAgent={setSelectedAgentId}
-          showAll={true}
-        />
+        {isLoadingAgents ? (
+          <div className="flex items-center justify-center py-12">
+            <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+            <p className="ml-4 text-gray-600 dark:text-gray-400">
+              블록체인에서 에이전트 정보를 가져오는 중...
+            </p>
+          </div>
+        ) : (
+          <AgentSelector
+            agents={agents}
+            selectedAgentId={selectedAgentId}
+            onSelectAgent={setSelectedAgentId}
+            showAll={true}
+          />
+        )}
       </div>
 
       {/* Agent Connect Menu */}
