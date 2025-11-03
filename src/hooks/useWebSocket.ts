@@ -16,7 +16,7 @@ interface UseWebSocketReturn {
   connect: () => void;
   disconnect: () => void;
   reconnect: () => void;
-  send: (data: any) => void;
+  send: (data: unknown) => void;
   isConnected: boolean;
   error: string | null;
 }
@@ -100,7 +100,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
     managerRef.current?.reconnect();
   }, []);
 
-  const send = useCallback((data: any) => {
+  const send = useCallback((data: unknown) => {
     if (!managerRef.current) {
       console.error("WebSocket manager not initialized");
       return;

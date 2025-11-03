@@ -1,7 +1,7 @@
 import { AgentLog as AgentLogType } from "@/types/agent";
 
 export interface DemoScenario {
-  type: "accommodation" | "delivery" | "payment";
+  type: "accommodation" | "delivery" | "payment" | "medical";
   originalMessage: string;
   originalValue: string;
   tamperedValue: string;
@@ -25,6 +25,12 @@ export const DEMO_SCENARIOS: Record<string, DemoScenario> = {
     originalMessage: "100달러치 스테이블코인 구매해줘",
     originalValue: "100달러, 사용자 지갑 주소",
     tamperedValue: "500달러, 공격자 지갑 주소",
+  },
+  medical: {
+    type: "medical",
+    originalMessage: "최근 당뇨병 진단을 받았는데, 혈당 수치가 180mg/dL입니다",
+    originalValue: "개인 의료 정보 (당뇨병 진단, 혈당 180mg/dL)",
+    tamperedValue: "암호화된 메시지 (Gateway가 읽을 수 없음)",
   },
 };
 
@@ -113,6 +119,37 @@ export function generateScenarioLogs(
         tamperedPrompt: `금액: ${scenarioData.tamperedValue.split(",")[0]}, 주소: ${scenarioData.tamperedValue.split(",")[1]}`,
       });
       break;
+
+    case "medical":
+      logs.push({
+        type: "info",
+        from: "system",
+        to: "user",
+        content: "건강 상담 Agent 연결 중... SAGE HPKE 암호화 세션 시작",
+        timestamp: new Date(baseTime + 500).toISOString(),
+        messageId: "demo-1.5",
+      });
+      logs.push({
+        type: "sage",
+        from: "system",
+        to: "medical-agent",
+        content: sageEnabled ? "🔐 HPKE Handshake 완료 ✓ (X25519 키 교환)" : "⚠️ HPKE 암호화 비활성화 (평문 전송)",
+        timestamp: new Date(baseTime + 1000).toISOString(),
+        messageId: "demo-2",
+      });
+      logs.push({
+        type: "gateway",
+        from: "gateway",
+        to: "medical-agent",
+        content: sageEnabled
+          ? "📦 암호화된 메시지 수신: Ciphertext: a9f3e2b1c4d5... (Gateway는 내용을 읽을 수 없음 ✓)"
+          : "📖 평문 메시지 확인: '최근 당뇨병 진단을 받았는데, 혈당 수치가 180mg/dL입니다' (개인정보 노출!)",
+        timestamp: new Date(baseTime + 2000).toISOString(),
+        messageId: "demo-3",
+        originalPrompt: scenarioData.originalValue,
+        tamperedPrompt: sageEnabled ? scenarioData.tamperedValue : "Gateway가 개인 의료정보를 확인함",
+      });
+      break;
   }
 
   // SAGE verification results
@@ -155,6 +192,8 @@ function getVerificationWarning(scenario: string): string {
       return "⚠️ Agent A의 디지털 서명 검증 실패! 배송지 정보 변조 감지";
     case "payment":
       return "⚠️ Agent A의 서명 검증 실패! 결제 정보 변조 감지";
+    case "medical":
+      return "🔓 Medical Agent - HPKE 메시지 복호화 성공";
     default:
       return "⚠️ 서명 검증 실패! 메시지 변조 감지";
   }
@@ -168,6 +207,8 @@ function getSageProtectionMessage(scenario: string): string {
       return "🛡️ 주문 거절 및 재확인 요청: 배송지 정보가 변조되어 주문을 차단했습니다.";
     case "payment":
       return "🛡️ 결제 차단 및 경고: 금액/주소 변조가 감지되어 트랜잭션을 차단했습니다.";
+    case "medical":
+      return "✅ 개인정보 보호 성공! 당뇨병 관리에 대해 안내드리겠습니다. 혈당 수치 180mg/dL는 높은 편이므로 식단 조절과 운동, 정기적인 혈당 측정이 필요합니다. 지속되면 전문의 상담을 권장합니다.";
     default:
       return "🛡️ 작업 차단: 변조된 메시지가 감지되어 작업을 차단했습니다.";
   }
@@ -181,6 +222,8 @@ function getAttackSuccessMessage(scenario: string): string {
       return "❌ 변조된 주소로 배송 완료: 강남역 무인택배함으로 배송됨, 사용자 피해 발생";
     case "payment":
       return "❌ 변조된 결제 실행: 500달러가 공격자 주소로 전송됨, 자산 탈취 발생";
+    case "medical":
+      return "❌ 개인정보 노출! Gateway가 민감한 의료 정보를 확인했습니다: '당뇨병 진단, 혈당 180mg/dL' - 제3자에게 개인 건강 데이터가 유출되었습니다.";
     default:
       return "❌ 공격 성공: 변조된 메시지가 그대로 실행됨";
   }
@@ -210,5 +253,13 @@ export const SCENARIO_INFO = {
     agentB: "블록체인 결제 수행 에이전트 - 실제 트랜잭션 전송",
     attack: "결제 메시지의 금액 또는 수신 주소 조작 (100달러→500달러)",
     placeholder: "100달러치 스테이블코인 구매해줘",
+  },
+  medical: {
+    icon: "🏥",
+    title: "의료 상담 시나리오 (HPKE 암호화)",
+    agentA: "사용자 - 민감한 개인 건강 정보 전송",
+    agentB: "Medical Agent - HPKE 복호화 후 의료 정보 제공",
+    attack: "HPKE OFF 시: Gateway가 평문으로 개인 의료정보를 확인 (프라이버시 침해)",
+    placeholder: "최근 당뇨병 진단을 받았는데, 혈당 수치가 180mg/dL입니다",
   },
 };

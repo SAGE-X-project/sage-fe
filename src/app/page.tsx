@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import MessageFlow from "@/components/MessageFlow";
 import AgentLog from "@/components/AgentLog";
 import AgentFlowVisualization from "@/components/AgentFlowVisualization";
@@ -8,14 +8,20 @@ import { sendPrompt, extractTextResponse } from "@/lib/sendPrompt";
 import { ChatMessage } from "@/types/Message";
 import { AgentLog as AgentLogType, AgentFlowStep } from "@/types/agent";
 import { useWebSocket } from "@/hooks/useWebSocket";
-import { WebSocketState, WebSocketMessage } from "@/lib/websocket/types";
+import { WebSocketState } from "@/lib/websocket/types";
 import { generateScenarioLogs, SCENARIO_INFO } from "@/lib/demo-data";
+import AgentSelector from "@/components/AgentSelector";
+import { MOCK_AGENTS } from "@/lib/agent-data";
+import AgentConnectMenu from "@/components/AgentConnectMenu";
+import type { BlockchainAgent } from "@/lib/blockchain";
 
 export default function Home() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeTab, setActiveTab] = useState<"flow" | "logs">("flow");
   const [isLoading, setIsLoading] = useState(false);
+  const [isAgentMenuOpen, setIsAgentMenuOpen] = useState(false);
+  const [_connectedAgent, setConnectedAgent] = useState<BlockchainAgent | null>(null);
 
   // Agent 로그 및 플로우 데이터 상태
   const [logs, setLogs] = useState<AgentLogType[]>([]);
@@ -26,12 +32,15 @@ export default function Home() {
 
   // 시나리오 및 SAGE 설정 상태
   const [selectedScenario, setSelectedScenario] = useState<
-    "accommodation" | "delivery" | "payment"
+    "accommodation" | "delivery" | "payment" | "medical"
   >("accommodation");
   const [isSageEnabled, setIsSageEnabled] = useState(true);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | undefined>(
+    "official-payment-agent"
+  );
   
   // WebSocket 훅 사용
-  const { state: wsState, isConnected, error: wsError, reconnect } = useWebSocket({
+  const { state: _wsState, isConnected, error: _wsError, reconnect } = useWebSocket({
     onLog: handleWebSocketLog,
     onStateChange: handleWebSocketStateChange,
     onError: handleWebSocketError,
@@ -270,7 +279,7 @@ export default function Home() {
               value={selectedScenario}
               onChange={(e) => {
                 setSelectedScenario(
-                  e.target.value as "accommodation" | "delivery" | "payment"
+                  e.target.value as "accommodation" | "delivery" | "payment" | "medical"
                 );
                 // 시나리오 변경 시 자동 초기화
                 setLogs([]);
@@ -281,6 +290,7 @@ export default function Home() {
               <option value="accommodation">{SCENARIO_INFO.accommodation.icon} {SCENARIO_INFO.accommodation.title}</option>
               <option value="delivery">{SCENARIO_INFO.delivery.icon} {SCENARIO_INFO.delivery.title}</option>
               <option value="payment">{SCENARIO_INFO.payment.icon} {SCENARIO_INFO.payment.title}</option>
+              <option value="medical">{SCENARIO_INFO.medical.icon} {SCENARIO_INFO.medical.title}</option>
             </select>
           </div>
 
@@ -344,6 +354,13 @@ export default function Home() {
           <MessageFlow messages={messages} />
 
           <div className="flex gap-2">
+            <button
+              onClick={() => setIsAgentMenuOpen(true)}
+              className="sage-btn p-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 transition-colors"
+              title="Connect to Agent"
+            >
+              <span className="text-xl">+</span>
+            </button>
             <input
               className="flex-1 sage-input p-3"
               value={input}
@@ -427,7 +444,7 @@ export default function Home() {
           <span>🔍</span>
           시스템 안내
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
           <div className="flex items-start gap-3">
             <span className="text-xl">🏨</span>
             <div>
@@ -482,6 +499,22 @@ export default function Home() {
               </div>
             </div>
           </div>
+          <div className="flex items-start gap-3">
+            <span className="text-xl">🏥</span>
+            <div>
+              <div className="sage-body font-semibold mb-2" style={{ color: "var(--sage-primary-700)" }}>
+                의료 상담 시나리오 (HPKE)
+              </div>
+              <div className="sage-body-small mb-2" style={{ color: "var(--sage-text-primary)" }}>
+                <strong>사용자:</strong> 민감한 개인 건강 정보 전송
+                <br />
+                <strong>Medical Agent:</strong> HPKE 복호화 후 의료 정보 제공
+              </div>
+              <div className="sage-caption" style={{ color: "var(--sage-text-secondary)" }}>
+                HPKE OFF: Gateway가 평문으로 개인 의료정보 확인 (프라이버시 침해)
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -517,6 +550,43 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      {/* Agent Selection Section (Scenario 4) */}
+      <div className="mt-8 p-6 sage-card border-2 border-blue-200 dark:border-blue-800">
+        <h2 className="sage-heading-3 mb-4 flex items-center gap-2" style={{ color: "var(--sage-primary-700)" }}>
+          <span>🔐</span>
+          시나리오 4: SAGE DID - Agent 신원 검증
+        </h2>
+        <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+          <p className="sage-body-small text-blue-900 dark:text-blue-100">
+            <strong>목적:</strong> 블록체인 기반 DID(Decentralized Identifier)를 통해 신뢰할 수 있는 Agent를 식별하고 선택합니다.
+          </p>
+          <p className="sage-body-small text-blue-800 dark:text-blue-200 mt-2">
+            <strong>시연:</strong> 정상 Agent(블록체인 등록됨)와 가짜 Agent(미등록)를 비교하여 ERC-8004 표준 준수 여부를 확인합니다.
+          </p>
+        </div>
+        <AgentSelector
+          agents={MOCK_AGENTS}
+          selectedAgentId={selectedAgentId}
+          onSelectAgent={setSelectedAgentId}
+          showAll={true}
+        />
+      </div>
+
+      {/* Agent Connect Menu */}
+      <AgentConnectMenu
+        isOpen={isAgentMenuOpen}
+        onClose={() => setIsAgentMenuOpen(false)}
+        onSelectAgent={(agent) => {
+          setConnectedAgent(agent);
+          const message = createMessage(
+            "agent",
+            `Connected to ${agent.name}: ${agent.description}`,
+            "System"
+          );
+          setMessages(prev => [...prev, message]);
+        }}
+      />
     </main>
   );
 }

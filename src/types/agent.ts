@@ -29,3 +29,22 @@ export type AgentFlowStep = {
   color: string;
   status: "pending" | "processing" | "completed" | "error";
 };
+
+// DID Agent Types for Scenario 4
+export type AgentVerificationStatus = "verified" | "unverified" | "pending";
+
+export type AgentInfo = {
+  id: string;
+  name: string;
+  type: "payment" | "planning" | "ordering" | "medical" | "fake";
+  did: string | null;
+  publicKey: string | null;
+  registrationDate: string | null;
+  rating: number; // 0-5
+  reviewCount: number;
+  verificationStatus: AgentVerificationStatus;
+  description: string;
+  capabilities: string[];
+  blockchainVerified: boolean;
+  contractAddress?: string;
+};

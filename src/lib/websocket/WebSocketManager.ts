@@ -48,7 +48,10 @@ export class WebSocketManager {
 
     this.ws.addEventListener("open", this.handleOpen.bind(this));
     this.ws.addEventListener("close", this.handleClose.bind(this));
-    this.ws.addEventListener("error", this.handleError.bind(this));
+    this.ws.addEventListener("error", (event) => {
+      const errorMessage = (event as { message?: string }).message || "Unknown WebSocket error";
+      this.handleError(new Error(errorMessage));
+    });
     this.ws.addEventListener("message", this.handleMessage.bind(this));
   }
 
@@ -63,7 +66,7 @@ export class WebSocketManager {
   private handleClose(): void {
     console.log("WebSocket disconnected");
     this.stopHeartbeat();
-    
+
     if (this.reconnectAttempts < this.config.maxReconnectAttempts) {
       this.updateState(WebSocketState.RECONNECTING);
       this.reconnectAttempts++;
@@ -73,13 +76,13 @@ export class WebSocketManager {
     }
   }
 
-  private handleError(error: Event | Error): void {
-    const errorMessage = error instanceof Error ? error.message : "Unknown WebSocket error";
+  private handleError(error: Error): void {
+    const errorMessage = error.message || "Unknown WebSocket error";
     console.error("WebSocket error:", errorMessage);
-    
+
     this.updateState(WebSocketState.ERROR);
-    this.options.onError?.(new Error(errorMessage));
-    
+    this.options.onError?.(error);
+
     // Send error message to UI
     const errorLog: WebSocketMessage = {
       type: "error",
@@ -126,17 +129,18 @@ export class WebSocketManager {
     }
   }
 
-  private convertToWebSocketMessage(data: any): WebSocketMessage {
+  private convertToWebSocketMessage(data: unknown): WebSocketMessage {
     // Convert backend log format to AgentLog
+    const dataObj = data as Record<string, unknown>;
     const agentLog: AgentLog = {
-      type: data.type || "info",
-      from: data.from || "system",
-      to: data.to || "user",
-      content: data.content || data.message || JSON.stringify(data),
-      timestamp: data.timestamp || new Date().toISOString(),
-      messageId: data.messageId || `msg-${Date.now()}`,
-      originalPrompt: data.originalPrompt,
-      tamperedPrompt: data.tamperedPrompt,
+      type: (dataObj.type as AgentLog["type"]) || "info",
+      from: (dataObj.from as string) || "system",
+      to: (dataObj.to as string) || "user",
+      content: (dataObj.content as string) || (dataObj.message as string) || JSON.stringify(data),
+      timestamp: (dataObj.timestamp as string) || new Date().toISOString(),
+      messageId: (dataObj.messageId as string) || `msg-${Date.now()}`,
+      originalPrompt: dataObj.originalPrompt as string | undefined,
+      tamperedPrompt: dataObj.tamperedPrompt as string | undefined,
     };
 
     return {
@@ -231,7 +235,7 @@ export class WebSocketManager {
     }
   }
 
-  public send(data: any): void {
+  public send(data: unknown): void {
     if (!this.isConnected()) {
       // Queue message if not connected
       this.queueMessage(data);
@@ -247,10 +251,10 @@ export class WebSocketManager {
     }
   }
 
-  private queueMessage(data: any): void {
+  private queueMessage(data: unknown): void {
     const message: WebSocketMessage = {
       type: "log",
-      payload: data,
+      payload: typeof data === "string" ? data : JSON.stringify(data),
       timestamp: new Date().toISOString(),
     };
     this.messageQueue.push(message);

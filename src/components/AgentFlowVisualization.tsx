@@ -77,7 +77,7 @@ export default function AgentFlowVisualization({
             <div className="absolute left-6 top-0 bottom-0 w-0.5" style={{ backgroundColor: "var(--sage-border-default)" }}></div>
 
             <div className="space-y-4">
-              {flowSteps.map((step, idx) => (
+              {flowSteps.map((step) => (
                 <div key={step.id} className="relative flex items-start gap-4">
                   {/* Icon circle */}
                   <div
