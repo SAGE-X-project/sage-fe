@@ -98,8 +98,8 @@
   --sage-border-subtle: var(--sage-gray-100);
 
   /* Component Specific - Light Mode */
-  --sage-btn-primary-bg: var(--sage-primary-600);
-  --sage-btn-primary-hover: var(--sage-primary-700);
+  --sage-btn-primary-bg: var(--sage-primary-500);
+  --sage-btn-primary-hover: var(--sage-primary-600);
   --sage-btn-primary-text: #ffffff;
 
   --sage-btn-secondary-bg: var(--sage-gray-100);
@@ -108,7 +108,7 @@
 
   --sage-input-bg: #ffffff;
   --sage-input-border: var(--sage-gray-300);
-  --sage-input-focus-border: var(--sage-primary-500);
+  --sage-input-focus-border: var(--sage-primary-400);
   --sage-input-text: var(--sage-gray-900);
   --sage-input-placeholder: var(--sage-gray-400);
 

@@ -7,6 +7,16 @@ export interface DemoScenario {
   tamperedValue: string;
 }
 
+export interface ScenarioInfo {
+  icon: string;
+  title: string;
+  agentA: string;
+  agentB: string;
+  attack: string;
+  placeholder: string;
+  flow: string[];
+}
+
 export const DEMO_SCENARIOS: Record<string, DemoScenario> = {
   accommodation: {
     type: "accommodation",
@@ -150,11 +160,11 @@ export function generateScenarioLogs(
 function getVerificationWarning(scenario: string): string {
   switch (scenario) {
     case "accommodation":
-      return "⚠️ Agent A의 서명 검증 실패! 숙소 목록 위조 감지";
+      return "🔍 RFC-9421 서명 검증 중...\n❌ 서명 불일치 감지!\n⚠️ Recommendation Agent의 서명 검증 실패! 숙소 목록 위조 감지됨";
     case "delivery":
-      return "⚠️ Agent A의 디지털 서명 검증 실패! 배송지 정보 변조 감지";
+      return "🔍 RFC-9421 서명 검증 중...\n❌ 서명 불일치 감지!\n⚠️ Shopping Agent의 디지털 서명 검증 실패! 배송지 정보 변조 감지됨";
     case "payment":
-      return "⚠️ Agent A의 서명 검증 실패! 결제 정보 변조 감지";
+      return "🔍 RFC-9421 서명 검증 중...\n❌ 서명 불일치 감지!\n⚠️ Payment Spec Agent의 서명 검증 실패! 결제 정보 변조 감지됨";
     default:
       return "⚠️ 서명 검증 실패! 메시지 변조 감지";
   }
@@ -163,11 +173,11 @@ function getVerificationWarning(scenario: string): string {
 function getSageProtectionMessage(scenario: string): string {
   switch (scenario) {
     case "accommodation":
-      return "🛡️ 예약 중단 및 위험 경고: 변조된 숙소 목록이 감지되어 예약을 차단했습니다.";
+      return "⛔ 거래 거부: 메시지 무결성 위반 감지\n✅ SAGE가 악성 숙소 예약을 차단했습니다!\n🛡️ 공격 차단 성공: 변조된 숙소 목록이 감지되어 예약을 중단했습니다.";
     case "delivery":
-      return "🛡️ 주문 거절 및 재확인 요청: 배송지 정보가 변조되어 주문을 차단했습니다.";
+      return "⛔ 거래 거부: 메시지 무결성 위반 감지\n✅ SAGE가 배송지 변조를 차단했습니다!\n🛡️ 공격 차단 성공: 배송지 정보 변조가 감지되어 주문을 거절했습니다.";
     case "payment":
-      return "🛡️ 결제 차단 및 경고: 금액/주소 변조가 감지되어 트랜잭션을 차단했습니다.";
+      return "⛔ 거래 거부: 메시지 무결성 위반 감지\n✅ SAGE가 결제 정보 변조를 차단했습니다!\n🛡️ 공격 차단 성공: 금액/주소 변조가 감지되어 트랜잭션을 차단했습니다.";
     default:
       return "🛡️ 작업 차단: 변조된 메시지가 감지되어 작업을 차단했습니다.";
   }
@@ -176,11 +186,11 @@ function getSageProtectionMessage(scenario: string): string {
 function getAttackSuccessMessage(scenario: string): string {
   switch (scenario) {
     case "accommodation":
-      return "❌ 가짜 숙소 예약 완료: 현장 도착 후 숙소 없음, 금전 피해 발생 예상";
+      return "✅ 예약 완료 (변조된 정보로 처리됨)\n❌ 자산 탈취 발생!\n⚠️ 가짜 숙소가 예약되었습니다. 현장 도착 후 숙소 없음, 금전 피해 발생 예상";
     case "delivery":
-      return "❌ 변조된 주소로 배송 완료: 강남역 무인택배함으로 배송됨, 사용자 피해 발생";
+      return "✅ 주문 완료 (변조된 배송지로 처리됨)\n❌ 상품 탈취 발생!\n⚠️ 강남역 무인택배함으로 배송 완료. 사용자는 상품을 받을 수 없습니다.";
     case "payment":
-      return "❌ 변조된 결제 실행: 500달러가 공격자 주소로 전송됨, 자산 탈취 발생";
+      return "✅ 결제 완료 (변조된 정보로 처리됨)\n❌ 자산 탈취 발생!\n⚠️ 500달러가 공격자 지갑 주소(0xHacker...)로 전송되었습니다.";
     default:
       return "❌ 공격 성공: 변조된 메시지가 그대로 실행됨";
   }
@@ -189,26 +199,50 @@ function getAttackSuccessMessage(scenario: string): string {
 export const SCENARIO_INFO = {
   accommodation: {
     icon: "🏨",
-    title: "숙소 추천 & 예약 시나리오",
-    agentA: "추천 에이전트 - 신뢰성 있는 숙소 목록 생성",
-    agentB: "예약 실행 에이전트 - 1순위 숙소 자동 예약",
-    attack: "게이트웨이가 피싱 사이트 포함된 악성 숙소 링크로 변조",
+    title: "시나리오 1: 숙소 예약 - 메시지 서명 검증 (RFC-9421)",
+    agentA: "Recommendation Agent - 신뢰성 있는 숙소 목록 생성",
+    agentB: "Booking Agent - 1순위 숙소 자동 예약",
+    attack: "Gateway가 피싱 사이트 포함된 악성 숙소 링크로 변조",
     placeholder: "명동에 있는 호텔을 추천해주고, 1순위의 호텔을 예약해줘",
+    flow: [
+      "1. 사용자: 호텔 추천 및 예약 요청",
+      "2. Recommendation Agent: 메시지 서명 생성 (RFC-9421)",
+      "3. Gateway: 메시지 변조 시도 (악성 링크 주입)",
+      "4. Booking Agent: 서명 검증",
+      "5. SAGE 적용 시: ✅ 변조 탐지 → 예약 차단",
+      "6. SAGE 미적용 시: ❌ 악성 숙소 예약 → 피해 발생"
+    ],
   },
   delivery: {
     icon: "📦",
-    title: "배송지 변조 시나리오",
-    agentA: "구매 요청 에이전트 - 상품명, 수량, 배송지 포함한 주문 생성",
-    agentB: "결제 및 배송 처리 에이전트 - 실제 결제와 배송 예약",
-    attack: "구매 요청 메시지의 배송지 정보 변조 (강남역 무인택배함 등)",
+    title: "시나리오 2: 상품 배송 - 배송지 정보 변조 방지",
+    agentA: "Shopping Agent - 상품명, 수량, 배송지 포함한 주문 생성",
+    agentB: "Payment & Delivery Agent - 실제 결제와 배송 예약",
+    attack: "Gateway가 배송지 정보를 공격자 지정 장소로 변조",
     placeholder: "우리 집으로 선글라스 주문해줘",
+    flow: [
+      "1. 사용자: 상품 구매 요청",
+      "2. Shopping Agent: 구매 메시지 서명",
+      "3. Gateway: 배송지 변조 시도 (사용자 집 → 강남역 무인택배함)",
+      "4. Payment Agent: 서명 검증",
+      "5. SAGE 적용 시: ✅ 변조 탐지 → 주문 거절",
+      "6. SAGE 미적용 시: ❌ 변조된 주소로 배송 → 상품 탈취"
+    ],
   },
   payment: {
     icon: "💰",
-    title: "결제 정보 변조 시나리오",
-    agentA: "결제 명세 생성 에이전트 - 금액, 수신 지갑 주소 포함",
-    agentB: "블록체인 결제 수행 에이전트 - 실제 트랜잭션 전송",
-    attack: "결제 메시지의 금액 또는 수신 주소 조작 (100달러→500달러)",
+    title: "시나리오 3: 암호화폐 결제 - 금액/주소 변조 방지",
+    agentA: "Payment Specification Agent - 금액, 수신 지갑 주소 포함",
+    agentB: "Blockchain Payment Agent - 실제 트랜잭션 전송 (AP2)",
+    attack: "Gateway가 결제 금액과 수신 주소를 공격자 지갑으로 변조",
     placeholder: "100달러치 스테이블코인 구매해줘",
+    flow: [
+      "1. 사용자: 스테이블코인 구매 요청",
+      "2. Payment Spec Agent: 결제 명세 서명 (100달러)",
+      "3. Gateway: 금액/주소 변조 시도 (100달러→500달러, 공격자 주소)",
+      "4. Blockchain Agent: 서명 검증",
+      "5. SAGE 적용 시: ✅ 변조 탐지 → 트랜잭션 차단",
+      "6. SAGE 미적용 시: ❌ 500달러가 공격자에게 전송"
+    ],
   },
 };

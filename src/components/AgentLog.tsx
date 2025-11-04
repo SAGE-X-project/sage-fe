@@ -85,7 +85,8 @@ export default function AgentLog({
 
       <div
         className={clsx(
-          "p-4 overflow-auto sage-scrollbar space-y-3",
+          "p-4 space-y-3",
+          maxHeight !== "max-h-none" && "overflow-auto sage-scrollbar",
           maxHeight
         )}
         style={{ fontFamily: "var(--sage-font-mono)" }}

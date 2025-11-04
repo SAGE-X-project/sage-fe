@@ -65,7 +65,11 @@ export default function AgentFlowVisualization({
         </div>
       )}
 
-      <div className={clsx("p-4 overflow-auto sage-scrollbar", maxHeight)}>
+      <div className={clsx(
+        "p-4",
+        maxHeight !== "max-h-none" && "overflow-auto sage-scrollbar",
+        maxHeight
+      )}>
         {flowSteps.length === 0 ? (
           <div className="text-center py-8" style={{ color: "var(--sage-text-tertiary)" }}>
             <div className="text-2xl mb-2">🌊</div>
